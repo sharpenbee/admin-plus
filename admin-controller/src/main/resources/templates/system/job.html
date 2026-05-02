@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sa="http://www.thymeleaf.org/extras/sa-token">
+
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <meta charset="utf-8"/>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+    <title>定时任务管理</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css"
+          th:href="@{/static/element-ui/index.css}">
+    <style>
+        .container {
+            padding: 5px;
+        }
+
+        .container .search-box {
+            margin-bottom: 20px;
+        }
+
+        .container .content-header {
+            margin-bottom: 10px;
+        }
+
+        .container .content-header .content-header-right {
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="container">
+    <el-card class="box-card search-box" v-show="showSearch">
+        <el-form :inline="true" :model="formDto" class="demo-form-inline">
+            <el-form-item label="任务名称">
+                <el-input v-model="formDto.keyword" placeholder="请输入任务名称"></el-input>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="primary" @click="searchList">查询</el-button>
+            </el-form-item>
+        </el-form>
+    </el-card>
+
+    <el-card class="box-card">
+        <section class="content-header">
+            <el-row :gutter="2">
+                <el-col :span="14">
+                    <el-button sa:hasPermissionOr="system:job:list:add,admin" @click="add" type="success" size="mini"
+                               icon="el-icon-plus">新增
+                    </el-button>
+                    <el-button sa:hasPermissionOr="system:job:list:del,admin" @click="batchDel" type="danger"
+                               size="mini" icon="el-icon-delete">删除
+                    </el-button>
+                </el-col>
+                <div class="content-header-right">
+                    <el-button type="primary" @click="showSearchBox" size="mini" icon="el-icon-search"
+                               circle></el-button>
+                </div>
+            </el-row>
+        </section>
+
+        <section class="content">
+            <el-table
+                    :data="tableData"
+                    style="width: 100%;margin-bottom: 20px;"
+                    row-key="id"
+                    border
+                    @selection-change="handleSelectionChange"
+            >
+                <el-table-column type="selection" width="55"></el-table-column>
+                <el-table-column prop="id" label="任务ID" width="80"></el-table-column>
+                <el-table-column prop="jobName" label="任务名称" width="150"></el-table-column>
+                <el-table-column prop="cronExpression" label="Cron表达式" width="180"></el-table-column>
+                <el-table-column prop="executeClass" label="执行类" show-overflow-tooltip></el-table-column>
+                <el-table-column prop="methodName" label="方法名" width="100"></el-table-column>
+                <el-table-column prop="status" label="状态" width="90">
+                    <template slot-scope="scope">
+                        <el-tag type="success" v-if="scope.row.status==1">运行中</el-tag>
+                        <el-tag type="danger" v-if="scope.row.status==2">已停止</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="isConcurrent" label="并发" width="70">
+                    <template slot-scope="scope">
+                        <el-tag type="primary" v-if="scope.row.isConcurrent==1">允许</el-tag>
+                        <el-tag type="warning" v-if="scope.row.isConcurrent==2">禁止</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="createTime" label="创建时间" width="160"></el-table-column>
+                <el-table-column
+                        fixed="right"
+                        label="操作"
+                        width="240">
+                    <template slot-scope="scope">
+                        <el-tooltip sa:hasPermissionOr="system:job:list:start,admin" class="item" effect="dark"
+                                    content="启动任务" placement="top-start">
+                            <el-button v-if="scope.row.status==2" @click="start(scope.row)" type="success"
+                                       icon="el-icon-video-play" size="mini" circle></el-button>
+                        </el-tooltip>
+                        <el-tooltip sa:hasPermissionOr="system:job:list:stop,admin" class="item" effect="dark"
+                                    content="停止任务" placement="top-start">
+                            <el-button v-if="scope.row.status==1" @click="stop(scope.row)" type="warning"
+                                       icon="el-icon-video-pause" size="mini" circle></el-button>
+                        </el-tooltip>
+                        <el-tooltip sa:hasPermissionOr="system:job:list:run,admin" class="item" effect="dark"
+                                    content="执行一次" placement="top-start">
+                            <el-button @click="runOnce(scope.row)" type="info" icon="el-icon-refresh-right"
+                                       size="mini" circle></el-button>
+                        </el-tooltip>
+                        <el-tooltip sa:hasPermissionOr="system:job:list:edit,admin" class="item" effect="dark"
+                                    content="编辑" placement="top-start">
+                            <el-button @click="edit(scope.row)" type="primary" icon="el-icon-edit" size="mini"
+                                       circle></el-button>
+                        </el-tooltip>
+                        <el-tooltip sa:hasPermissionOr="system:job:list:del,admin" class="item" effect="dark"
+                                    content="删除" placement="top-start">
+                            <el-button @click="del(scope.row.id)" type="danger" icon="el-icon-delete" size="mini"
+                                       circle></el-button>
+                        </el-tooltip>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <div class="page-box" v-show="pageDto.pageCount>1">
+                <el-pagination
+                        @size-change="handleSizeChange"
+                        @current-change="handleCurrentChange"
+                        @prev-click="prePage"
+                        @next-click="nextPage"
+                        :current-page="pageDto.currentPage"
+                        :page-size="pageDto.pagerCount"
+                        :page-count="pageDto.pageCount"
+                        :pager-count="pageDto.pagerCount"
+                        layout="sizes,prev, pager, next"
+                        :page-sizes="[10, 20, 30, 40, 50, 100]"
+                        :total="pageDto.total">
+                </el-pagination>
+            </div>
+        </section>
+    </el-card>
+
+    <el-dialog :title="dialogTitle" :visible.sync="addDialogVisible" width="600px">
+        <el-form :model="itemData" :rules="rules" ref="itemData" label-width="120px">
+            <el-form-item label="任务名称" prop="jobName">
+                <el-input v-model="itemData.jobName" placeholder="请输入任务名称"></el-input>
+            </el-form-item>
+            <el-form-item label="Cron表达式" prop="cronExpression">
+                <el-input v-model="itemData.cronExpression" placeholder="例如: 0 0/1 * * * ?"></el-input>
+                <div class="el-form-item__content" style="color: #909399; font-size: 12px;">
+                    常用: 0 0/1 * * * ? (每分钟), 0 0 0 * * ? (每天0点)
+                </div>
+            </el-form-item>
+            <el-form-item label="执行类全限定名" prop="executeClass">
+                <el-input v-model="itemData.executeClass" placeholder="例如: com.lrs.core.system.job.TestJob"></el-input>
+            </el-form-item>
+            <el-form-item label="方法名">
+                <el-input v-model="itemData.methodName" placeholder="默认: execute"></el-input>
+            </el-form-item>
+            <el-form-item label="方法参数">
+                <el-input v-model="itemData.methodParams" placeholder="多个参数用逗号分隔"></el-input>
+            </el-form-item>
+            <el-form-item label="是否允许并发">
+                <el-radio-group v-model="itemData.isConcurrent">
+                    <el-radio :label="1">允许</el-radio>
+                    <el-radio :label="2">禁止</el-radio>
+                </el-radio-group>
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-radio-group v-model="itemData.status">
+                    <el-radio :label="2">停止</el-radio>
+                </el-radio-group>
+            </el-form-item>
+            <el-form-item label="备注">
+                <el-input type="textarea" v-model="itemData.remark" :rows="2"></el-input>
+            </el-form-item>
+        </el-form>
+        <div slot="footer" class="dialog-footer">
+            <el-button @click="addDialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="saveOrUpdate()">确定</el-button>
+        </div>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@2/dist/vue.js" th:src="@{/static/vue/vue.js}"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.1.2/dist/axios.min.js" th:src="@{/static/vue/axios.min.js}"></script>
+<script src="https://unpkg.com/element-ui/lib/index.js" th:src="@{/static/element-ui/index.js}"></script>
+<script th:src="@{/static/vue/api.js}"></script>
+<script type="text/javascript" th:inline="javascript">
+    let ctx = [[@{/}]];
+    new Vue({
+        el: '#app',
+        data: function () {
+            return {
+                listUrl: ctx + 'system/job/list',
+                delUrl: ctx + 'system/job/del?id=',
+                batchDelUrl: ctx + 'system/job/batchDel',
+                addUrl: ctx + 'system/job/add',
+                editUrl: ctx + 'system/job/edit',
+                startUrl: ctx + 'system/job/start?id=',
+                stopUrl: ctx + 'system/job/stop?id=',
+                runOnceUrl: ctx + 'system/job/runOnce?id=',
+                tableData: [],
+                multipleSelection: [],
+                formDto: {
+                    keyword: ''
+                },
+                showSearch: false,
+                pageDto: {
+                    currentPage: 1,
+                    pageSize: 10,
+                    total: 0,
+                    pageCount: 1,
+                    pagerCount: 9,
+                },
+                addDialogVisible: false,
+                itemData: {},
+                dialogTitle: '新增',
+                dialogUrl: '',
+                rules: {
+                    jobName: [
+                        {required: true, message: '请输入任务名称', trigger: 'blur'},
+                    ],
+                    cronExpression: [
+                        {required: true, message: '请输入Cron表达式', trigger: 'blur'},
+                    ],
+                    executeClass: [
+                        {required: true, message: '请输入执行类全限定名', trigger: 'blur'},
+                    ]
+                }
+            }
+        },
+        methods: {
+            searchList: function () {
+                let url = this.listUrl + '?pageNum=' + this.pageDto.currentPage + '&pageSize=' + this.pageDto.pageSize;
+                axios.post(url, this.formDto).then(r => {
+                    if (r.data.code === 200) {
+                        let data = r.data.data;
+                        this.pageDto.total = data.total;
+                        this.pageDto.pageCount = data.pages;
+                        this.tableData = data.records;
+                    }
+                }).catch(error => {
+                    console.error("请求失败：", error);
+                    ELEMENT.Message({
+                        showClose: true,
+                        message: "请求失败，请稍后重试",
+                        type: 'error'
+                    });
+                })
+            },
+            prePage() {
+                this.pageDto.currentPage -= 1;
+                this.searchList();
+            },
+            nextPage() {
+                this.pageDto.currentPage += 1;
+                this.searchList();
+            },
+            handleSizeChange(val) {
+                this.pageDto.pageSize = val;
+                this.searchList();
+            },
+            handleCurrentChange(val) {
+                this.pageDto.currentPage = val;
+                this.searchList();
+            },
+            handleSelectionChange(val) {
+                this.multipleSelection = val;
+            },
+            showSearchBox() {
+                this.showSearch = !this.showSearch;
+            },
+            add() {
+                this.addDialogVisible = true;
+                this.dialogTitle = '新增';
+                this.dialogUrl = this.addUrl;
+                this.itemData = {
+                    status: 2,
+                    isConcurrent: 2,
+                    methodName: 'execute'
+                };
+            },
+            edit(row) {
+                this.addDialogVisible = true;
+                this.dialogTitle = '编辑';
+                this.itemData = Object.assign({}, row);
+                this.dialogUrl = this.editUrl;
+            },
+            saveOrUpdate() {
+                this.$refs['itemData'].validate((valid) => {
+                    if (valid) {
+                        requestPost(this.dialogUrl, this.itemData);
+                    } else {
+                        return false;
+                    }
+                });
+            },
+            start(row) {
+                ELEMENT.MessageBox.confirm('确定启动任务 [' + row.jobName + '] 吗?', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(() => {
+                    axios.post(this.startUrl + row.id).then(r => {
+                        if (r.data.code === 200) {
+                            ELEMENT.Message({
+                                showClose: true,
+                                message: "启动成功",
+                                type: 'success'
+                            });
+                            this.searchList();
+                        } else {
+                            ELEMENT.Message({
+                                showClose: true,
+                                message: r.data.msg || "启动失败",
+                                type: 'error'
+                            });
+                        }
+                    }).catch(error => {
+                        console.error("请求失败：", error);
+                        ELEMENT.Message({
+                            showClose: true,
+                            message: "请求失败，请稍后重试",
+                            type: 'error'
+                        });
+                    });
+                }).catch(() => {
+                });
+            },
+            stop(row) {
+                ELEMENT.MessageBox.confirm('确定停止任务 [' + row.jobName + '] 吗?', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(() => {
+                    axios.post(this.stopUrl + row.id).then(r => {
+                        if (r.data.code === 200) {
+                            ELEMENT.Message({
+                                showClose: true,
+                                message: "已停止",
+                                type: 'success'
+                            });
+                            this.searchList();
+                        } else {
+                            ELEMENT.Message({
+                                showClose: true,
+                                message: r.data.msg || "停止失败",
+                                type: 'error'
+                            });
+                        }
+                    }).catch(error => {
+                        console.error("请求失败：", error);
+                        ELEMENT.Message({
+                            showClose: true,
+                            message: "请求失败，请稍后重试",
+                            type: 'error'
+                        });
+                    });
+                }).catch(() => {
+                });
+            },
+            runOnce(row) {
+                ELEMENT.MessageBox.confirm('确定立即执行一次任务 [' + row.jobName + '] 吗?', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(() => {
+                    axios.post(this.runOnceUrl + row.id).then(r => {
+                        if (r.data.code === 200) {
+                            ELEMENT.Message({
+                                showClose: true,
+                                message: "已触发执行",
+                                type: 'success'
+                            });
+                        } else {
+                            ELEMENT.Message({
+                                showClose: true,
+                                message: r.data.msg || "执行失败",
+                                type: 'error'
+                            });
+                        }
+                    }).catch(error => {
+                        console.error("请求失败：", error);
+                        ELEMENT.Message({
+                            showClose: true,
+                            message: "请求失败，请稍后重试",
+                            type: 'error'
+                        });
+                    });
+                }).catch(() => {
+                });
+            },
+            batchDel() {
+                let ids = this.multipleSelection.map(i => i.id);
+                if (!ids.length) {
+                    ELEMENT.Message({
+                        showClose: true,
+                        message: "您未选中任何内容",
+                        type: 'warning'
+                    });
+                    return false;
+                }
+                ELEMENT.MessageBox.confirm('确定删除选中的列表数据?', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(() => {
+                    requestPost(this.batchDelUrl, ids);
+                }).catch(() => {
+                });
+            },
+            del(id) {
+                ELEMENT.MessageBox.confirm('确定删除该数据吗?', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(() => {
+                    requestGet(this.delUrl + id);
+                }).catch(() => {
+                });
+            }
+        },
+        created() {
+            this.searchList();
+        }
+    });
+</script>
+
+</body>
+</html>
