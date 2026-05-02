@@ -12,6 +12,7 @@ import com.lrs.core.system.dto.BaseDto;
 import com.lrs.core.system.entity.Article;
 import com.lrs.core.system.service.IArticleService;
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,14 +42,14 @@ public class ArticleController extends BaseController {
     @OperateLog(title = "文章管理", businessType = BusinessType.INSERT)
     @SaCheckPermission("article:list:add")
     @PostMapping("/add")
-    public R add(@RequestBody Article item) {
+    public R add(@RequestBody @Valid Article item) {
         return R.ok(articleService.add(item));
     }
 
     @OperateLog(title = "文章管理", businessType = BusinessType.UPDATE)
     @SaCheckPermission("article:list:edit")
     @PostMapping("/edit")
-    public R edit(@RequestBody Article item) {
+    public R edit(@RequestBody @Valid Article item) {
         return R.ok(articleService.edit(item));
     }
 

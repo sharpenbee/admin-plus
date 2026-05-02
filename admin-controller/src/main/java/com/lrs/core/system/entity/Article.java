@@ -2,6 +2,7 @@ package com.lrs.core.system.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -31,6 +32,7 @@ public class Article implements Serializable {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime publishTime;
 
+    @Pattern(regexp = "^(DRAFT|PUBLISHED)$", message = "状态值只能是DRAFT(草稿)或PUBLISHED(已发布)")
     private String status;
 
     @TableLogic
