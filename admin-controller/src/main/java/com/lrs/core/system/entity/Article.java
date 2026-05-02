@@ -33,7 +33,7 @@ public class Article implements Serializable {
     private LocalDateTime publishTime;
 
     @Pattern(regexp = "^(DRAFT|PUBLISHED)$", message = "状态值只能是DRAFT(草稿)或PUBLISHED(已发布)")
-    private String status;
+    private String status = "DRAFT";
 
     @TableLogic
     private String deleted;

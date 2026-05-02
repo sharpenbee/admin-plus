@@ -31,7 +31,11 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
     @Override
     public boolean add(Article item) {
-        validateStatus(item.getStatus());
+        if (!StringUtils.hasText(item.getStatus())) {
+            item.setStatus(ArticleStatus.DRAFT.name());
+        } else {
+            validateStatus(item.getStatus());
+        }
         return save(item);
     }
 
@@ -44,7 +48,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     }
 
     private void validateStatus(String status) {
-        if (StringUtils.hasText(status) && !ArticleStatus.isValid(status)) {
+        if (!ArticleStatus.isValid(status)) {
             throw new ServiceException("状态值只能是DRAFT(草稿)或PUBLISHED(已发布)");
         }
     }

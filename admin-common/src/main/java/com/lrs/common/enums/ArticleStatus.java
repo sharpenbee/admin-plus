@@ -13,7 +13,7 @@ public enum ArticleStatus {
     private final String description;
 
     public static boolean isValid(String status) {
-        if (status == null) {
+        if (status == null || status.trim().isEmpty()) {
             return false;
         }
         for (ArticleStatus s : ArticleStatus.values()) {
