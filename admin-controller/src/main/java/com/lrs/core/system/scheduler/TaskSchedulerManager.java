@@ -3,18 +3,23 @@ package com.lrs.core.system.scheduler;
 import cn.hutool.cron.CronUtil;
 import cn.hutool.cron.task.Task;
 import cn.hutool.extra.spring.SpringUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lrs.common.constant.SystemConst;
 import com.lrs.common.exception.ServiceException;
 import com.lrs.core.system.entity.SysJob;
 import com.lrs.core.system.entity.SysJobLog;
 import com.lrs.core.system.service.ISysJobLogService;
+import com.lrs.core.system.service.ISysJobService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -36,6 +41,37 @@ public class TaskSchedulerManager {
         CronUtil.setMatchSecond(true);
         CronUtil.start();
         log.info("定时任务调度器已启动");
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void onApplicationReady() {
+        log.info("应用启动完成，开始恢复运行中的定时任务...");
+        try {
+            ISysJobService sysJobService = SpringUtil.getBean(ISysJobService.class);
+            List<SysJob> runningJobs = sysJobService.list(
+                    new LambdaQueryWrapper<SysJob>()
+                            .eq(SysJob::getStatus, SystemConst.JobStatus.RUNNING)
+            );
+            
+            if (runningJobs.isEmpty()) {
+                log.info("没有需要恢复的运行中任务");
+                return;
+            }
+            
+            int recoveredCount = 0;
+            for (SysJob job : runningJobs) {
+                try {
+                    startJob(job);
+                    log.info("已恢复任务: [{}], Cron: {}", job.getJobName(), job.getCronExpression());
+                    recoveredCount++;
+                } catch (Exception e) {
+                    log.error("恢复任务 [{}] 失败: {}", job.getJobName(), e.getMessage(), e);
+                }
+            }
+            log.info("定时任务恢复完成，共恢复 {} 个任务", recoveredCount);
+        } catch (Exception e) {
+            log.error("恢复定时任务时发生错误: {}", e.getMessage(), e);
+        }
     }
 
     @PreDestroy

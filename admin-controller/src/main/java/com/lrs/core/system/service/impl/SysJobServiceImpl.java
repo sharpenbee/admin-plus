@@ -130,6 +130,9 @@ public class SysJobServiceImpl extends ServiceImpl<SysJobMapper, SysJob> impleme
         if (job == null) {
             throw new ServiceException("任务不存在");
         }
+        if (job.getStatus() != SystemConst.JobStatus.RUNNING) {
+            throw new ServiceException("任务 [" + job.getJobName() + "] 处于停止状态，无法执行");
+        }
         taskSchedulerManager.runJobOnce(job);
         return true;
     }
