@@ -115,7 +115,6 @@ public class TaskSchedulerManager {
 
     private Task createTask(SysJob job) {
         return () -> {
-            long startTime = System.currentTimeMillis();
             String jobIdStr = String.valueOf(job.getId());
             ReentrantLock lock = jobLocks.computeIfAbsent(jobIdStr, k -> new ReentrantLock());
 
@@ -128,42 +127,43 @@ public class TaskSchedulerManager {
                 lock.lock();
             }
 
+            long startTime = 0;
+            Integer executeStatus = SystemConst.JobLogStatus.SUCCESS;
+            String errorMsg = null;
+            LocalDateTime executeTime = null;
+
             try {
-                executeJob(job, startTime, SystemConst.JobLogStatus.SUCCESS, null);
+                startTime = System.currentTimeMillis();
+                executeTime = LocalDateTime.now();
+                doExecute(job);
+                log.info("任务 [{}] 执行完成", job.getJobName());
             } catch (Exception e) {
+                executeStatus = SystemConst.JobLogStatus.FAIL;
+                errorMsg = e.getMessage();
                 log.error("任务 [{}] 执行失败: {}", job.getJobName(), e.getMessage(), e);
+            } finally {
                 try {
-                    executeJob(job, startTime, SystemConst.JobLogStatus.FAIL, e.getMessage());
+                    long costTime = System.currentTimeMillis() - startTime;
+                    saveJobLog(job, executeTime, executeStatus, errorMsg, costTime);
                 } catch (Exception logEx) {
                     log.error("记录任务日志失败: {}", logEx.getMessage());
                 }
-            } finally {
                 lock.unlock();
             }
         };
     }
 
-    private void executeJob(SysJob job, long startTime, Integer status, String errorMsg) {
-        long costTime = System.currentTimeMillis() - startTime;
+    private void saveJobLog(SysJob job, LocalDateTime executeTime, Integer status, String errorMsg, long costTime) {
         SysJobLog jobLog = new SysJobLog();
         jobLog.setJobId(job.getId());
         jobLog.setJobName(job.getJobName());
         jobLog.setExecuteClass(job.getExecuteClass());
         jobLog.setCronExpression(job.getCronExpression());
-        jobLog.setExecuteTime(LocalDateTime.now());
+        jobLog.setExecuteTime(executeTime);
         jobLog.setExecuteStatus(status);
         jobLog.setErrorMsg(errorMsg != null && errorMsg.length() > 2000 ? errorMsg.substring(0, 2000) : errorMsg);
         jobLog.setCostTime(costTime);
         jobLog.setCreateTime(LocalDateTime.now());
-
-        if (status == SystemConst.JobLogStatus.SUCCESS) {
-            try {
-                doExecute(job);
-            } catch (Exception e) {
-                log.error("任务 [{}] 执行异常: {}", job.getJobName(), e.getMessage(), e);
-                throw new RuntimeException(e);
-            }
-        }
 
         try {
             ISysJobLogService logService = SpringUtil.getBean(ISysJobLogService.class);
