@@ -40,8 +40,10 @@ public class SysFileCategoryServiceImpl extends ServiceImpl<SysFileCategoryMappe
         }
         
         if (StringUtils.hasText(keyword)) {
-            queryWrapper.like(SysFileCategory::getName, keyword)
-                    .or().like(SysFileCategory::getDescription, keyword);
+            queryWrapper.and(wrapper -> 
+                wrapper.like(SysFileCategory::getName, keyword)
+                    .or().like(SysFileCategory::getDescription, keyword)
+            );
         }
         
         queryWrapper.orderByAsc(SysFileCategory::getSortNum)
