@@ -84,9 +84,11 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
         sysFile.setFileType(getFileType(suffixName));
         sysFile.setFileSize(file.getSize());
         sysFile.setFileSuffix(suffixName);
-        sysFile.setAccessUrl("/show" + storagePath);
 
         save(sysFile);
+
+        sysFile.setAccessUrl("/system/file/access/" + sysFile.getId());
+        updateById(sysFile);
 
         return sysFile;
     }
