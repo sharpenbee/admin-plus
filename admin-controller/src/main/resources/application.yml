@@ -106,3 +106,4 @@ security:
     - /captcha**
     - /upload/**
     - /show/**
+    - /system/file/access/**
