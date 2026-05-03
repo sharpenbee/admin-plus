@@ -332,4 +332,24 @@ INSERT INTO `test` VALUES (1733352473344815106, NULL, NULL, NULL);
 INSERT INTO `test` VALUES (1733352683148095489, NULL, NULL, NULL);
 INSERT INTO `test` VALUES (1733352849011847169, NULL, NULL, NULL);
 
+-- ----------------------------
+-- Table structure for sys_file
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_file`;
+CREATE TABLE `sys_file`  (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `original_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '原文件名',
+  `storage_name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '存储文件名',
+  `storage_path` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '存储路径',
+  `file_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '文件类型(image/file)',
+  `file_size` bigint NULL DEFAULT NULL COMMENT '文件大小(字节)',
+  `file_suffix` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '文件后缀',
+  `access_url` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '访问URL',
+  `create_by` bigint NULL DEFAULT NULL COMMENT '上传人ID',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '上传时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_create_time`(`create_time`) USING BTREE,
+  INDEX `idx_file_type`(`file_type`) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_bin COMMENT = '文件上传记录表' ROW_FORMAT = DYNAMIC;
+
 SET FOREIGN_KEY_CHECKS = 1;
