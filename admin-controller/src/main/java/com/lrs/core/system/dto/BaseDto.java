@@ -14,4 +14,6 @@ public class BaseDto {
     private String keyword;
 
     private List<Long> ids;
+
+    private Long categoryId;
 }
