@@ -44,8 +44,8 @@ spring:
       content-type: text/html
   servlet:
     multipart:
-      max-file-size: 1024MB
-      max-request-size: 10240MB
+      max-file-size: 10MB
+      max-request-size: 100MB
   mvc:
     static-path-pattern: /static/**
 
@@ -106,3 +106,4 @@ security:
     - /captcha**
     - /upload/**
     - /show/**
+    - /system/file/access/**
