@@ -53,6 +53,13 @@ public interface ISysFileCategoryService extends IService<SysFileCategory> {
     boolean deleteCategory(Long id);
 
     /**
+     * 批量删除分类（事务保证原子性，要么全部成功要么全部失败）
+     * @param ids 分类ID列表
+     * @return 删除结果
+     */
+    boolean batchDeleteCategory(List<Long> ids);
+
+    /**
      * 检查分类下是否有文件
      * @param categoryId 分类ID
      * @return 是否有文件

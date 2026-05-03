@@ -124,17 +124,15 @@ public class SysFileCategoryController extends BaseController {
     }
 
     /**
-     * 批量删除分类
+     * 批量删除分类（事务保证原子性，要么全部成功要么全部失败）
      */
     @OperateLog(title = "文件分类管理", businessType = BusinessType.DELETE)
     @SaCheckPermission("system:file:category:list:del")
     @PostMapping("/batchDel")
     @ResponseBody
     public R<Boolean> batchDel(@RequestBody List<Long> ids) {
-        for (Long id : ids) {
-            sysFileCategoryService.deleteCategory(id);
-        }
-        return R.ok(true);
+        boolean result = sysFileCategoryService.batchDeleteCategory(ids);
+        return R.ok(result);
     }
 
     /**

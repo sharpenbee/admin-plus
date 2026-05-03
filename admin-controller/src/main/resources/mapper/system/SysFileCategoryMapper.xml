@@ -6,8 +6,29 @@
         SELECT COUNT(*) FROM sys_file WHERE category_id = #{categoryId}
     </select>
 
+    <select id="countFilesByCategoryIds" resultType="java.util.Map">
+        SELECT 
+            category_id as categoryId, 
+            COUNT(*) as fileCount 
+        FROM sys_file 
+        WHERE category_id IN 
+        <foreach collection="categoryIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        GROUP BY category_id
+    </select>
+
     <select id="selectByParentId" resultType="com.lrs.core.system.entity.SysFileCategory">
         SELECT * FROM sys_file_category WHERE parent_id = #{parentId} ORDER BY sort_num ASC, id ASC
+    </select>
+
+    <select id="selectByParentIds" resultType="com.lrs.core.system.entity.SysFileCategory">
+        SELECT * FROM sys_file_category 
+        WHERE parent_id IN 
+        <foreach collection="parentIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY sort_num ASC, id ASC
     </select>
 
 </mapper>

@@ -10,11 +10,13 @@ import com.lrs.core.system.mapper.SysFileCategoryMapper;
 import com.lrs.core.system.service.ISysFileCategoryService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 
 import jakarta.annotation.Resource;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -47,8 +49,16 @@ public class SysFileCategoryServiceImpl extends ServiceImpl<SysFileCategoryMappe
         
         Page<SysFileCategory> pageResult = page(page, queryWrapper);
         
-        for (SysFileCategory category : pageResult.getRecords()) {
-            category.setFileCount(baseMapper.countFilesByCategoryId(category.getId()));
+        if (!ObjectUtils.isEmpty(pageResult.getRecords())) {
+            List<Long> categoryIds = pageResult.getRecords().stream()
+                    .map(SysFileCategory::getId)
+                    .collect(Collectors.toList());
+            
+            Map<Long, Long> fileCountMap = getFileCountMap(categoryIds);
+            
+            for (SysFileCategory category : pageResult.getRecords()) {
+                category.setFileCount(fileCountMap.getOrDefault(category.getId(), 0L));
+            }
         }
         
         return pageResult;
@@ -56,12 +66,41 @@ public class SysFileCategoryServiceImpl extends ServiceImpl<SysFileCategoryMappe
 
     @Override
     public List<SysFileCategory> getCategoryTree() {
-        List<SysFileCategory> topCategories = list(new LambdaQueryWrapper<SysFileCategory>()
-                .eq(SysFileCategory::getParentId, 0L)
+        List<SysFileCategory> allCategories = list(new LambdaQueryWrapper<SysFileCategory>()
                 .orderByAsc(SysFileCategory::getSortNum)
                 .orderByAsc(SysFileCategory::getId));
         
-        return buildCategoryTree(topCategories);
+        if (ObjectUtils.isEmpty(allCategories)) {
+            return Collections.emptyList();
+        }
+        
+        List<Long> allCategoryIds = allCategories.stream()
+                .map(SysFileCategory::getId)
+                .collect(Collectors.toList());
+        
+        Map<Long, Long> fileCountMap = getFileCountMap(allCategoryIds);
+        
+        Map<Long, SysFileCategory> categoryMap = allCategories.stream()
+                .peek(c -> c.setFileCount(fileCountMap.getOrDefault(c.getId(), 0L)))
+                .collect(Collectors.toMap(SysFileCategory::getId, Function.identity()));
+        
+        List<SysFileCategory> topCategories = new ArrayList<>();
+        
+        for (SysFileCategory category : allCategories) {
+            if (category.getParentId() == null || category.getParentId() == 0L) {
+                topCategories.add(category);
+            } else {
+                SysFileCategory parent = categoryMap.get(category.getParentId());
+                if (parent != null) {
+                    if (parent.getChildren() == null) {
+                        parent.setChildren(new ArrayList<>());
+                    }
+                    parent.getChildren().add(category);
+                }
+            }
+        }
+        
+        return topCategories;
     }
 
     @Override
@@ -128,6 +167,44 @@ public class SysFileCategoryServiceImpl extends ServiceImpl<SysFileCategoryMappe
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean batchDeleteCategory(List<Long> ids) {
+        if (ObjectUtils.isEmpty(ids)) {
+            return true;
+        }
+        
+        List<SysFileCategory> categories = listByIds(ids);
+        
+        if (categories.size() != ids.size()) {
+            throw new ServiceException(ApiResultEnum.ERROR_PARAM, "部分分类不存在");
+        }
+        
+        List<Long> existIds = categories.stream()
+                .map(SysFileCategory::getId)
+                .collect(Collectors.toList());
+        
+        Map<Long, Long> fileCountMap = getFileCountMap(existIds);
+        
+        Map<Long, Long> childrenCountMap = getChildrenCountMap(existIds);
+        
+        for (SysFileCategory category : categories) {
+            Long fileCount = fileCountMap.getOrDefault(category.getId(), 0L);
+            if (fileCount > 0) {
+                throw new ServiceException(ApiResultEnum.ERROR_PARAM, 
+                        "分类【" + category.getName() + "】下存在" + fileCount + "个文件，无法删除");
+            }
+            
+            Long childrenCount = childrenCountMap.getOrDefault(category.getId(), 0L);
+            if (childrenCount > 0) {
+                throw new ServiceException(ApiResultEnum.ERROR_PARAM, 
+                        "分类【" + category.getName() + "】下存在" + childrenCount + "个子分类，无法删除");
+            }
+        }
+        
+        return removeByIds(ids);
+    }
+
+    @Override
     public boolean hasFiles(Long categoryId) {
         Long count = baseMapper.countFilesByCategoryId(categoryId);
         return count != null && count > 0;
@@ -145,15 +222,47 @@ public class SysFileCategoryServiceImpl extends ServiceImpl<SysFileCategoryMappe
         return baseMapper.selectByParentId(parentId);
     }
 
-    private List<SysFileCategory> buildCategoryTree(List<SysFileCategory> categories) {
-        return categories.stream()
-                .peek(c -> {
-                    c.setFileCount(baseMapper.countFilesByCategoryId(c.getId()));
-                    List<SysFileCategory> children = getChildren(c.getId());
-                    if (!ObjectUtils.isEmpty(children)) {
-                        c.setChildren(buildCategoryTree(children));
-                    }
-                })
-                .collect(Collectors.toList());
+    private Map<Long, Long> getFileCountMap(List<Long> categoryIds) {
+        if (ObjectUtils.isEmpty(categoryIds)) {
+            return Collections.emptyMap();
+        }
+        
+        List<Map<String, Object>> results = baseMapper.countFilesByCategoryIds(categoryIds);
+        if (ObjectUtils.isEmpty(results)) {
+            return Collections.emptyMap();
+        }
+        
+        Map<Long, Long> fileCountMap = new HashMap<>();
+        for (Map<String, Object> result : results) {
+            Object categoryIdObj = result.get("categoryId");
+            Object fileCountObj = result.get("fileCount");
+            
+            if (categoryIdObj != null && fileCountObj != null) {
+                Long categoryId = ((Number) categoryIdObj).longValue();
+                Long fileCount = ((Number) fileCountObj).longValue();
+                fileCountMap.put(categoryId, fileCount);
+            }
+        }
+        
+        return fileCountMap;
+    }
+
+    private Map<Long, Long> getChildrenCountMap(List<Long> parentIds) {
+        if (ObjectUtils.isEmpty(parentIds)) {
+            return Collections.emptyMap();
+        }
+        
+        List<SysFileCategory> children = baseMapper.selectByParentIds(parentIds);
+        if (ObjectUtils.isEmpty(children)) {
+            return Collections.emptyMap();
+        }
+        
+        Map<Long, Long> childrenCountMap = new HashMap<>();
+        for (SysFileCategory child : children) {
+            Long parentId = child.getParentId();
+            childrenCountMap.put(parentId, childrenCountMap.getOrDefault(parentId, 0L) + 1);
+        }
+        
+        return childrenCountMap;
     }
 }
