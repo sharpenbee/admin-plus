@@ -105,12 +105,40 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
     @Override
     public Page<SysFile> getFilePage(Page<SysFile> page, BaseDto dto) {
         LambdaQueryWrapper<SysFile> queryWrapper = new LambdaQueryWrapper<>();
-        if (!ObjectUtils.isEmpty(dto.getKeyword())) {
-            queryWrapper.like(SysFile::getOriginalName, dto.getKeyword());
-            queryWrapper.or().like(SysFile::getFileType, dto.getKeyword());
+        
+        if (!ObjectUtils.isEmpty(dto.getCategoryId())) {
+            queryWrapper.eq(SysFile::getCategoryId, dto.getCategoryId());
         }
+        
+        if (!ObjectUtils.isEmpty(dto.getKeyword())) {
+            queryWrapper.and(wrapper -> 
+                wrapper.like(SysFile::getOriginalName, dto.getKeyword())
+                    .or().like(SysFile::getFileType, dto.getKeyword())
+            );
+        }
+        
         queryWrapper.orderByDesc(SysFile::getCreateTime);
         return page(page, queryWrapper);
+    }
+
+    @Override
+    public SysFile uploadFileWithCategory(MultipartFile file, Long categoryId) {
+        SysFile sysFile = uploadFile(file);
+        if (categoryId != null) {
+            sysFile.setCategoryId(categoryId);
+            updateById(sysFile);
+        }
+        return sysFile;
+    }
+
+    @Override
+    public boolean updateFileCategory(Long fileId, Long categoryId) {
+        SysFile sysFile = getById(fileId);
+        if (sysFile == null) {
+            throw new ServiceException(ApiResultEnum.ERROR_PARAM, "文件不存在");
+        }
+        sysFile.setCategoryId(categoryId);
+        return updateById(sysFile);
     }
 
     @Override

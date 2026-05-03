@@ -79,9 +79,45 @@ public class SysFileController extends BaseController {
     @SaCheckPermission("system:file:list:add")
     @PostMapping("/upload")
     @ResponseBody
-    public R<SysFile> upload(@RequestParam(value = "file") MultipartFile file) {
-        SysFile sysFile = sysFileService.uploadFile(file);
+    public R<SysFile> upload(@RequestParam(value = "file") MultipartFile file,
+                              @RequestParam(value = "categoryId", required = false) Long categoryId) {
+        SysFile sysFile;
+        if (categoryId != null) {
+            sysFile = sysFileService.uploadFileWithCategory(file, categoryId);
+        } else {
+            sysFile = sysFileService.uploadFile(file);
+        }
         return R.ok(sysFile);
+    }
+
+    /**
+     * 更新文件分类
+     */
+    @OperateLog(title = "文件管理", businessType = BusinessType.UPDATE)
+    @SaCheckPermission("system:file:list:edit")
+    @PostMapping("/updateCategory")
+    @ResponseBody
+    public R<Boolean> updateCategory(@RequestParam Long fileId,
+                                      @RequestParam(required = false) Long categoryId) {
+        boolean result = sysFileService.updateFileCategory(fileId, categoryId);
+        return R.ok(result);
+    }
+
+    /**
+     * 批量更新文件分类
+     */
+    @OperateLog(title = "文件管理", businessType = BusinessType.UPDATE)
+    @SaCheckPermission("system:file:list:edit")
+    @PostMapping("/batchUpdateCategory")
+    @ResponseBody
+    public R<Boolean> batchUpdateCategory(@RequestBody BaseDto dto) {
+        if (dto.getIds() == null || dto.getIds().isEmpty()) {
+            return R.fail("请选择要更新的文件");
+        }
+        for (Long fileId : dto.getIds()) {
+            sysFileService.updateFileCategory(fileId, dto.getCategoryId());
+        }
+        return R.ok(true);
     }
 
     /**

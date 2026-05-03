@@ -26,6 +26,22 @@ public interface ISysFileService extends IService<SysFile> {
     SysFile uploadFile(MultipartFile file);
 
     /**
+     * 上传文件到指定分类
+     * @param file 上传的文件
+     * @param categoryId 分类ID
+     * @return 上传后的文件信息
+     */
+    SysFile uploadFileWithCategory(MultipartFile file, Long categoryId);
+
+    /**
+     * 更新文件的分类
+     * @param fileId 文件ID
+     * @param categoryId 分类ID（null表示移除分类）
+     * @return 是否更新成功
+     */
+    boolean updateFileCategory(Long fileId, Long categoryId);
+
+    /**
      * 分页获取文件列表
      * @param page 分页参数
      * @param dto 查询条件

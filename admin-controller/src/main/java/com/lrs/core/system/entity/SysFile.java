@@ -68,6 +68,11 @@ public class SysFile implements Serializable {
     private String accessUrl;
 
     /**
+     * 分类ID
+     */
+    private Long categoryId;
+
+    /**
      * 上传人ID
      */
     @TableField(fill = FieldFill.INSERT)

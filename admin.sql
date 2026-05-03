@@ -345,11 +345,38 @@ CREATE TABLE `sys_file`  (
   `file_size` bigint NULL DEFAULT NULL COMMENT '文件大小(字节)',
   `file_suffix` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '文件后缀',
   `access_url` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '访问URL',
+  `category_id` bigint NULL DEFAULT NULL COMMENT '分类ID',
   `create_by` bigint NULL DEFAULT NULL COMMENT '上传人ID',
   `create_time` datetime NULL DEFAULT NULL COMMENT '上传时间',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_create_time`(`create_time`) USING BTREE,
-  INDEX `idx_file_type`(`file_type`) USING BTREE
+  INDEX `idx_file_type`(`file_type`) USING BTREE,
+  INDEX `idx_category_id`(`category_id`) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_bin COMMENT = '文件上传记录表' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Table structure for sys_file_category
+-- ----------------------------
+DROP TABLE IF EXISTS `sys_file_category`;
+CREATE TABLE `sys_file_category`  (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '分类名称',
+  `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL DEFAULT NULL COMMENT '分类描述',
+  `parent_id` bigint NULL DEFAULT 0 COMMENT '父级分类ID，0表示顶级分类',
+  `sort_num` int NULL DEFAULT 0 COMMENT '排序',
+  `create_by` bigint NULL DEFAULT NULL COMMENT '创建人ID',
+  `create_time` datetime NULL DEFAULT NULL COMMENT '创建时间',
+  `update_by` bigint NULL DEFAULT NULL COMMENT '更新人ID',
+  `update_time` datetime NULL DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`) USING BTREE,
+  INDEX `idx_parent_id`(`parent_id`) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 1 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_bin COMMENT = '文件分类表' ROW_FORMAT = DYNAMIC;
+
+-- ----------------------------
+-- Records of sys_file_category
+-- ----------------------------
+INSERT INTO `sys_file_category` VALUES (1, '默认分类', '系统默认分类', 0, 0, 1, '2026-05-03 00:00:00', NULL, NULL);
+INSERT INTO `sys_file_category` VALUES (2, '图片', '图片文件分类', 0, 1, 1, '2026-05-03 00:00:00', NULL, NULL);
+INSERT INTO `sys_file_category` VALUES (3, '文档', '文档文件分类', 0, 2, 1, '2026-05-03 00:00:00', NULL, NULL);
 
 SET FOREIGN_KEY_CHECKS = 1;
