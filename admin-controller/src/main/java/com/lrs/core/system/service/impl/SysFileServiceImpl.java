@@ -59,9 +59,18 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
         }
 
         String originalName = file.getOriginalFilename();
-        String suffixName = Objects.requireNonNull(originalName).substring(originalName.lastIndexOf(".") + 1).toLowerCase();
+        String suffixName = "";
+        String storageName;
+        
+        int lastDotIndex = Objects.requireNonNull(originalName).lastIndexOf(".");
+        if (lastDotIndex > 0 && lastDotIndex < originalName.length() - 1) {
+            suffixName = originalName.substring(lastDotIndex + 1).toLowerCase();
+            storageName = System.currentTimeMillis() + "." + suffixName;
+        } else {
+            storageName = String.valueOf(System.currentTimeMillis());
+        }
+        
         String folder = "/" + DateUtil.getDays() + "/";
-        String storageName = System.currentTimeMillis() + "." + suffixName;
         String storagePath = folder + storageName;
         String fullPath = uploadConfig.getRoot() + storagePath;
 
@@ -83,7 +92,7 @@ public class SysFileServiceImpl extends ServiceImpl<SysFileMapper, SysFile> impl
         sysFile.setStoragePath(storagePath);
         sysFile.setFileType(getFileType(suffixName));
         sysFile.setFileSize(file.getSize());
-        sysFile.setFileSuffix(suffixName);
+        sysFile.setFileSuffix(StringUtils.hasText(suffixName) ? suffixName : null);
 
         save(sysFile);
 
